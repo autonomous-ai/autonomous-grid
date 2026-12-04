@@ -32,6 +32,14 @@ All tests live in `tests/`. Please keep the suite green and add a test with any
 behavior change — `tests/test_local_cli.py` shows the patterns (FastAPI `TestClient`,
 monkeypatching subprocess launches).
 
+CI cancels an in-progress automatic run when another run for the same pull request
+is admitted. Each run keeps every check: Ruff, the full Linux suite on Python
+3.11/3.12/3.13, the Windows port tests, and the Windows installer smoke test.
+Manual reruns, main pushes, and the suites called by both release workflows have
+separate groups per run, so they neither cancel an active run nor replace a pending one.
+GitHub does not guarantee admission order. If a delayed older event cancels the
+revision you need, rerun that revision; its manual rerun has an isolated group.
+
 ## Project layout
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full component map and request-flow

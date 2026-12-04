@@ -350,7 +350,10 @@ def test_a_range_with_no_shippable_commits_still_renders_the_compare_link(repo):
     _commit(repo, "chore(release): v1.0.1")
     _git(repo, "tag", "v1.0.1")
 
-    out = _render(repo, "v1.0.1")
+    env = os.environ.copy()
+    env.pop("GITHUB_REPOSITORY", None)
+    env.pop("GITHUB_SERVER_URL", None)
+    out = _render(repo, "v1.0.1", env=env)
 
     assert out.strip() == (
         "**Full Changelog**: https://github.com/autonomous-ai/autonomous-grid"

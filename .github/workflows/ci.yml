@@ -9,6 +9,13 @@ on:
   # take ~10 min, so the whole gate is free in wall-clock terms.
   workflow_call:
 
+# Cancel superseded automatic PR runs at workflow admission. Manual reruns get
+# their own group so rerunning an old revision cannot cancel the current one.
+# Main pushes and both release callers also keep every active and pending run.
+concurrency:
+  group: ${{ github.workflow }}-ci-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+
 jobs:
   lint:
     runs-on: ubuntu-latest
