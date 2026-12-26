@@ -5,6 +5,7 @@ import base64
 import contextlib
 import datetime
 import errno
+import gzip
 import io
 import json
 import os
@@ -4042,6 +4043,35 @@ def test_local_proxy_rewrites_alias_to_upstream_model(monkeypatch):
     assert resp.status_code == 200
     assert seen["path"].endswith("/chat/completions")
     assert seen["model"] == "qwen3:0.6b"  # alias rewritten to the engine's real model name
+
+
+def test_local_proxy_streams_decoded_sse_from_a_gzip_engine(monkeypatch):
+    """The app gets an SSE body without a Content-Encoding header."""
+    app = create_app(grid_id="ag-test", grid_name="test")
+    client = TestClient(app)
+    reg = client.put("/nodes/node-ext", json={
+        "role": "engine",
+        "models": ["local-model"],
+        "endpoint_url": "http://engine.test/v1",
+    })
+    assert reg.status_code == 200
+    sse = b'data: {"choices":[{"delta":{"content":"hello"}}]}\n\ndata: [DONE]\n\n'
+
+    def engine(request):
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "text/event-stream", "Content-Encoding": "gzip"},
+            stream=httpx.ByteStream(gzip.compress(sse)),
+        )
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient",
+                        lambda *a, **k: real(*a, **{**k, "transport": httpx.MockTransport(engine)}))
+
+    resp = client.post("/v1/chat/completions", json={"model": "local-model", "messages": [], "stream": True})
+    assert resp.status_code == 200
+    assert "content-encoding" not in resp.headers
+    assert resp.content == sse
 
 
 def test_run_engine_enable_media_advertises_media_models(monkeypatch, tmp_path):

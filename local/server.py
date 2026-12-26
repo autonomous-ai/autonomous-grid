@@ -271,7 +271,8 @@ async def _proxy_openai(app: FastAPI, endpoint_path: str, request: Request) -> R
 
         async def stream_response():
             try:
-                async for chunk in engine_response.aiter_raw():
+                # The app receives no Content-Encoding header, so decode compressed chunks here.
+                async for chunk in engine_response.aiter_bytes():
                     if collector is not None:
                         collector.feed(chunk)
                     yield chunk
